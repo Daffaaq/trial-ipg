@@ -680,6 +680,32 @@
             font-size: 20px;
         }
     }
+
+    /* ── Eye Button for Avg Detail ── */
+    .plt-eye-btn {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid var(--border-color, #e9ecef);
+        background: transparent;
+        color: var(--text-muted, #6c757d);
+        font-size: 11px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all .25s;
+        outline: none;
+        flex-shrink: 0;
+        margin-left: 4px;
+    }
+
+    .plt-eye-btn:hover {
+        transform: scale(1.1);
+        border-color: var(--primary, #6256d4);
+        color: var(--primary, #6256d4);
+        background: rgba(98, 86, 212, .06);
+    }
 </style>
 
 <!--! ================================================================ !-->
@@ -803,6 +829,9 @@
                             <div class="perf-lead-time">
                                 <span class="plt-label">AVG DAYS IN PROGRESS</span>
                                 <span class="plt-val2" id="avgCompletion">— <span class="plt-unit">day</span></span>
+                                <button class="plt-eye-btn" id="avgDetailBtn" title="Lihat detail perbandingan">
+                                    <i class="fas fa-eye"></i>
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1292,6 +1321,71 @@
         },
 
         /**
+         * Render detail modal perbandingan AVG Lead Time
+         * Menampilkan perbandingan 3 data: CLOSED, OPEN, GABUNGAN
+         * 
+         * @param {Object} p - Data performance
+         */
+        renderAvgDetailModal(p) {
+            const avgClosed = this.safeNum(p.avg_completion, 0);
+            const avgOpen = this.safeNum(p.avg_completion_open, 0);
+            const avgAll = this.safeNum(p.avg_all, 0);
+
+            const textDark = this.getTextDark();
+            const textMuted = this.getTextColor();
+
+            // Warna berbeda untuk setiap kategori
+            const colors = {
+                closed: '#6256d4', // Ungu
+                open: '#00f5ff', // Cyan
+                all: '#ff2d78' // Pink
+            };
+
+            Swal.fire({
+                title: '📊 AVG LEAD TIME COMPARISON',
+                html: `
+            <div style="text-align:left;padding:4px 0;">
+            
+            <!-- CLOSED -->
+            <div style="margin-bottom:12px;padding:14px 18px;border-radius:10px;border-left:5px solid ${colors.closed};background:var(--bg-light,#f8f9fa);border:1px solid var(--border-color,#e9ecef);display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;flex-direction:column;max-width:65%;">
+                    <span style="font-size:14px;font-weight:700;color:${textDark};">📦 CLOSED</span>
+                    <small style="font-size:11px;color:${textMuted};margin-top:4px;line-height:1.3;">Historical Lead Time Performance (Murni proyek selesai delivery).</small>
+                </div>
+                <span style="font-size:24px;font-weight:800;color:${colors.closed};">${avgClosed > 0 ? avgClosed : '—'} <span style="font-size:12px;font-weight:500;color:${textMuted};">days</span></span>
+            </div>
+            
+            <!-- OPEN -->
+            <div style="margin-bottom:12px;padding:14px 18px;border-radius:10px;border-left:5px solid ${colors.open};background:var(--bg-light,#f8f9fa);border:1px solid var(--border-color,#e9ecef);display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;flex-direction:column;max-width:65%;">
+                    <span style="font-size:14px;font-weight:700;color:${textDark};">🔄 OPEN</span>
+                    <small style="font-size:11px;color:${textMuted};margin-top:4px;line-height:1.3;">WIP (Work in Progress) Cycle Age (Rata-rata umur proyek aktif saat ini).</small>
+                </div>
+                <span style="font-size:24px;font-weight:800;color:${colors.open};">${avgOpen > 0 ? avgOpen : '—'} <span style="font-size:12px;font-weight:500;color:${textMuted};">days</span></span>
+            </div>
+            
+            <!-- GABUNGAN / ALL -->
+            <div style="margin-bottom:4px;padding:14px 18px;border-radius:10px;border-left:5px solid ${colors.all};background:var(--bg-light,#f8f9fa);border:1px solid var(--border-color,#e9ecef);display:flex;justify-content:space-between;align-items:center;">
+                <div style="display:flex;flex-direction:column;max-width:65%;">
+                    <span style="font-size:14px;font-weight:700;color:${textDark};">📊 GABUNGAN</span>
+                    <small style="font-size:11px;color:${textMuted};margin-top:4px;line-height:1.3;">Overall Factory Throughput Time (Proyek berjalan dikalkulasi s/d hari ini).</small>
+                </div>
+                <span style="font-size:24px;font-weight:800;color:${colors.all};">${avgAll > 0 ? avgAll : '—'} <span style="font-size:12px;font-weight:500;color:${textMuted};">days</span></span>
+            </div>
+            
+            </div>
+            `,
+                confirmButtonText: 'Tutup',
+                customClass: {
+                    popup: 'swal2-popup swal-detail',
+                    confirmButton: 'btn btn-primary'
+                },
+                width: '420px', // Sedikit dilebarkan dari 400px agar teks penjelasan tidak terlalu sesak
+                padding: '0'
+            });
+        },
+
+        /**
          * Render chart performa (bar)
          * Menampilkan jumlah project: DELAY, FASTER, ON SCHEDULE
          * 
@@ -1448,6 +1542,18 @@
                 } else {
                     avgEl.innerHTML = `<span style="font-size:14px;color:${this.getTextColor()};">—</span><span class="plt-unit">NO DATA</span>`;
                 }
+            }
+
+            // Setup event listener untuk tombol mata detail
+            const eyeBtn = document.getElementById('avgDetailBtn');
+            if (eyeBtn) {
+                // Hapus listener lama (jika ada) dengan clone
+                const newBtn = eyeBtn.cloneNode(true);
+                eyeBtn.parentNode.replaceChild(newBtn, eyeBtn);
+                newBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.renderAvgDetailModal(p);
+                });
             }
         },
 
